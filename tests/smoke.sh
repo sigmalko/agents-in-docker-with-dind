@@ -32,7 +32,7 @@ docker exec -i -u agent "$agent" bash < tests/documents.sh
 docker exec -i -u agent "$agent" bash < tests/tools.sh
 # The image pins newer agent CLIs than the base image; check that they won.
 for cli in claude:CLAUDE_CODE_VERSION codex:CODEX_VERSION glab:GLAB_VERSION; do
-    expected=$(sed -n "s/^ARG ${cli#*:}=//p" Dockerfile)
+    expected=$(sed -n "s/^ARG ${cli#*:}=//p" Dockerfile | tr -d '\r')
     docker exec -u agent "$agent" "${cli%%:*}" --version | grep -Fw "$expected"
 done
 # Shared libraries that Playwright's downloaded Chromium links against.
