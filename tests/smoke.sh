@@ -29,6 +29,12 @@ fi
 
 agent=$COMPOSE_PROJECT_NAME
 docker exec -i -u agent "$agent" bash < tests/documents.sh
+docker exec -i -u agent "$agent" bash < tests/tools.sh
+# The image pins newer agent CLIs than the base image; check that they won.
+for cli in claude:CLAUDE_CODE_VERSION codex:CODEX_VERSION glab:GLAB_VERSION; do
+    expected=$(sed -n "s/^ARG ${cli#*:}=//p" Dockerfile | tr -d '\r')
+    docker exec -u agent "$agent" "${cli%%:*}" --version | grep -Fw "$expected"
+done
 # Shared libraries that Playwright's downloaded Chromium links against.
 docker exec -u agent "$agent" sh -ec 'for lib in libasound.so.2 libatk-1.0.so.0 libatk-bridge-2.0.so.0 libatspi.so.0 libcairo.so.2 libcups.so.2 libdbus-1.so.3 libdrm.so.2 libgbm.so.1 libglib-2.0.so.0 libnspr4.so libnss3.so libpango-1.0.so.0 libX11.so.6 libxcb.so.1 libXcomposite.so.1 libXdamage.so.1 libXext.so.6 libXfixes.so.3 libxkbcommon.so.0 libXrandr.so.2; do /sbin/ldconfig -p | grep -Fq "$lib " || { echo "Missing Chromium library: $lib" >&2; exit 1; }; done'
 image_size=$(docker image inspect "$DIND_IMAGE" --format '{{.Size}}')
@@ -96,4 +102,4 @@ fi
 docker exec -u agent "$agent" test -f /workspaces/smoke/probe
 compose up -d --force-recreate
 docker exec -u agent "$agent" test ! -e /workspaces/smoke/probe
-printf '%s\n' 'Smoke test passed: documents, OCR, images, Playwright Chromium, SSH, Docker, Compose, Redis, build, networking, labels, ephemeral storage and daemon separation.'
+printf '%s\n' 'Smoke test passed: documents, OCR, images, ctags, yq, PyYAML, FFmpeg, agent CLI versions, Playwright Chromium, SSH, Docker, Compose, Redis, build, networking, labels, ephemeral storage and daemon separation.'
