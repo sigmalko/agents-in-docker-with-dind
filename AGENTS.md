@@ -2,6 +2,12 @@
 
 Write all project content in English, including documentation, comments, commit messages, release notes, discussions and user-facing strings. Respond in English unless the user explicitly requests another language.
 
+## Code and data tools
+
+- `rg`, `ctags` (Universal Ctags), `jq`, `gh` and `glab` are installed.
+- `yq` is mikefarah/yq v4 (Go, jq-like syntax), not the Python wrapper.
+- `ffmpeg` and `ffprobe` handle audio and video; Python can `import yaml`.
+
 ## Reading documents
 
 - Use `doc-to-text <file> [outdir]` for PDF (including OCR), DOCX, XLSX, PPTX and HTML text.

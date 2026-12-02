@@ -4,7 +4,7 @@ Run coding agents over SSH with their own Docker daemon. This project extends [a
 
 ## Architecture and security
 
-The agent image includes Python 3 (`python3`), Vim (`vim` and `vi`), Nano (`nano`), and ripgrep (`rg`) for editing and searching workspace files, plus Glow (`glow`) and bat (`bat`) for rendering and printing Markdown files in the terminal.
+The agent image includes Python 3 (`python3`), Vim (`vim` and `vi`), Nano (`nano`), ripgrep (`rg`) and Universal Ctags (`ctags`) for editing, searching and indexing workspace files, `jq` and [mikefarah/yq](https://github.com/mikefarah/yq) (`yq`) for JSON and YAML, FFmpeg (`ffmpeg`, `ffprobe`) for audio and video, plus Glow (`glow`) and bat (`bat`) for rendering and printing Markdown files in the terminal.
 
 ```text
 Host Docker
@@ -154,7 +154,7 @@ become PNGs at most 1600 pixels per side; page renders retain the requested DPI
 (110 by default, 600 maximum). Complex layouts and OCR still need visual review.
 
 Python imports (`fitz`, `pypdf`, `pdfplumber`, `docx`, `openpyxl`, `pptx`, `PIL`,
-`lxml`, `bs4`) work with `python3 -I` as `agent`, with no activation or installation.
+`lxml`, `bs4`, `yaml`) work with `python3 -I` as `agent`, with no activation or installation.
 Available Debian packages are reused; the two missing libraries are pinned in
 `requirements-docs.txt` and installed in `/opt/docs-venv` with system-site-packages.
 The pinned global `mammoth@1.13.0` CLI provides an alternative DOCX-to-HTML path.
@@ -193,6 +193,38 @@ covered; use `npx playwright install-deps` as root if you need the full set.
 tests a page served from a DinD container, including a screenshot and a PDF.
 Measured on 2026-10-28 like the table above, the default image grows from
 3,981 MB to 4,253 MB (+272 MB), mostly Mesa and LLVM pulled in by `libgbm1`.
+
+### Code exploration, YAML and media tools
+
+Universal Ctags and FFmpeg come from Debian, and PyYAML uses Debian's
+`python3-yaml`. `yq` is copied from the pinned official `mikefarah/yq` image, so
+it uses the Go implementation's jq-like syntax, not Debian's Python `yq` wrapper.
+`tests/tools.sh` checks a ctags index, a `yq` query, a PyYAML import and an FFmpeg
+encode as `agent`.
+
+```bash
+ctags -R --languages=Java --fields=+n -f tags .
+yq '.services | keys' compose.yaml
+ffmpeg -i input.mp4 -vn -c:a libmp3lame audio.mp3
+```
+
+### Agent CLI and package versions
+
+The base image installs Codex, Claude Code and `glab` only when it is built.
+This image reinstalls them at the versions in the `CODEX_VERSION`,
+`CLAUDE_CODE_VERSION` and `GLAB_VERSION` build arguments (the `glab` package is
+checked against the release's `checksums.txt`), and the smoke test checks that
+those versions are installed. The base image's daily cron job still updates both
+agent CLIs at runtime. To refresh a build, bump these arguments, the
+`mikefarah/yq` tag and `requirements-docs.txt`; the Debian layer also runs
+`apt-get upgrade`, which updates `gh` from its APT repository.
+
+Measured on 2026-12-02 with Docker Desktop on Linux/AMD64 (`docker image inspect`,
+uncompressed), the default image grows from 4,290 MB to 5,985 MB (+1,695 MB):
+reinstalling Codex and Claude Code adds 841 MB because the base image's copies
+stay in a lower layer, FFmpeg with Universal Ctags and PyYAML adds about 290 MB,
+`glab` 59 MB and `yq` 16 MB. Rebuilding the base image with newer agent CLIs
+would avoid the duplicated 841 MB.
 
 [GitHub Actions](.github/workflows/build-release.yml) runs real SSH and DinD integration tests for pull requests, pushes to `main` and version tags. It verifies Docker, Compose, Redis, networking, file transfer, mounts and separation of the host and inner container lists, including the standalone release configuration. Functional tests run on AMD64; ARM64 images are built using emulation.
 
